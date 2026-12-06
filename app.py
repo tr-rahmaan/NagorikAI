@@ -671,7 +671,7 @@ with st.sidebar:
     st.markdown('<div class="sb-section-label">সেবা মডিউল (Modules)</div>', unsafe_allow_html=True)
 
     nav_items = [
-        ("chat", "নাগরিক চ্যাট সহায়িকা"),
+        ("chat", "সরকারি তথ্য সহায়িকা"),
         ("fees", "সরকারি ফি ও নথিপত্র"),
         ("vision", "নথি প্রাক-যাচাইকরণ"),
         ("directory", "পোর্টাল ও হটলাইন"),
