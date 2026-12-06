@@ -5,6 +5,7 @@ Validates Hybrid Vector Store, Dalal-Free anti-bribery guardrail, and Vision doc
 
 import os
 import sys
+import tempfile
 import unittest
 from PIL import Image
 
@@ -14,6 +15,7 @@ from src.vector_store import HybridVectorStore
 from src.dalal_detector import DalalDetector
 from src.rag_engine import RAGEngine
 from src.vision_checker import DocumentVisionChecker
+from src.history_manager import ChatHistoryManager, DEFAULT_CHAT_TITLE
 
 class TestNagorikAI(unittest.TestCase):
     @classmethod
@@ -73,6 +75,32 @@ class TestNagorikAI(unittest.TestCase):
 
         if os.path.exists(test_img_path):
             os.remove(test_img_path)
+
+    def test_chat_history_manager(self):
+        """Verifies ChatGPT/Gemini-style persistent conversation history and date grouping."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store_path = os.path.join(tmpdir, "history.json")
+            mgr = ChatHistoryManager(store_path)
+
+            conv = mgr.create_conversation()
+            self.assertEqual(conv["title"], DEFAULT_CHAT_TITLE)
+            self.assertEqual(mgr.get_grouped_conversations(include_empty=False), [])
+
+            mgr.add_message(conv["id"], "user", "পাসপোর্টে সরকারি ফি কত টাকা লাগে?")
+            mgr.add_message(conv["id"], "assistant", "৪৮ পৃষ্ঠা ৫ বছর নিয়মিত ফি ৪,০২৫ টাকা।", sources=["https://www.epassport.gov.bd/"])
+
+            loaded = mgr.get_conversation(conv["id"])
+            self.assertIsNotNone(loaded)
+            self.assertEqual(len(loaded["messages"]), 2)
+            self.assertNotEqual(loaded["title"], DEFAULT_CHAT_TITLE)
+
+            grouped = mgr.get_grouped_conversations(include_empty=False)
+            self.assertEqual(len(grouped), 1)
+            self.assertEqual(grouped[0][0], "আজ (Today)")
+
+            mgr.delete_conversation(conv["id"])
+            self.assertIsNone(mgr.get_conversation(conv["id"]))
+
 
 if __name__ == "__main__":
     unittest.main()

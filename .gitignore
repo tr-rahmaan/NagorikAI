@@ -6,6 +6,7 @@ __pycache__/
 
 # Cache & Scratch
 scratch/audio_cache/
+scratch/chat_history.json
 .DS_Store
 
 # Streamlit runtime
