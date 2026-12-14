@@ -725,7 +725,7 @@ with st.sidebar:
 
     st.page_link(
         "pages/docs.py",
-        label="ডকুমেন্টেশন ও পিচ ডেক (/docs)",
+        label="ডকুমেন্টেশন (/docs)",
         use_container_width=True,
     )
 

@@ -29,7 +29,7 @@ TELEMETRY_PATH = os.path.join(_BASE_DIR, "scratch", "telemetry.json")
 DOCS_CONFIG_PATH = os.path.join(_BASE_DIR, "config", "docs_config.json")
 
 st.set_page_config(
-    page_title="NagorikAI /docs | Pitch Deck, Technical Docs & Live Telemetry",
+    page_title="NagorikAI /docs | Documentation, Technical Docs & Live Telemetry",
     page_icon=LOGO_PATH if os.path.exists(LOGO_PATH) else "🏛️",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -48,7 +48,7 @@ tracker = TelemetryTracker(TELEMETRY_PATH)
 if "docs_admin_unlocked" not in st.session_state:
     st.session_state.docs_admin_unlocked = False
 if "docs_active_tab" not in st.session_state:
-    st.session_state.docs_active_tab = "Pitch Deck"
+    st.session_state.docs_active_tab = "Documentation"
 if "docs_viewed_logged" not in st.session_state:
     tracker.record_event("docs_viewed", module="docs")
     st.session_state.docs_viewed_logged = True
@@ -588,7 +588,7 @@ def _render_topbar(access: dict, snapshot: dict):
             <div>
                 <div class="docs-brand-title">NagorikAI <code>/docs</code> — Single Source of Truth</div>
                 <div class="docs-brand-sub">
-                    Executive Pitch Deck &bull; Technical Architecture &bull; Live Telemetry &bull; Updated {_esc(snapshot['captured_at'])}
+                    Documentation &bull; Technical Architecture &bull; Live Telemetry &bull; Updated {_esc(snapshot['captured_at'])}
                 </div>
             </div>
             <div class="docs-pill-row">
@@ -676,8 +676,8 @@ def _render_pitch_deck(cfg: dict, snapshot: dict):
     </div>
     """, unsafe_allow_html=True)
 
-    # Pitch Deck Sections (2-column responsive grid)
-    st.subheader("Executive Pitch Deck")
+    # Documentation Sections (2-column responsive grid)
+    st.subheader("Documentation")
     for idx in range(0, len(sections), 2):
         cols = st.columns(2, gap="medium")
         for offset in range(2):
@@ -880,7 +880,7 @@ def _render_admin_panel(cfg: dict):
     st.subheader("/docs Admin Control Panel")
 
     if not st.session_state.docs_admin_unlocked:
-        st.info("Enter the administrator passcode to edit Pitch Deck sections, manage Team members, or change /docs visibility & scheduling.")
+        st.info("Enter the administrator passcode to edit Documentation sections or change /docs visibility & scheduling.")
         with st.form("admin_login_form"):
             pwd = st.text_input("Administrator Passcode", type="password")
             submitted = st.form_submit_button("Sign In to Admin Panel", type="primary")
@@ -901,10 +901,9 @@ def _render_admin_panel(cfg: dict):
             st.session_state.docs_admin_unlocked = False
             st.rerun()
 
-    tab_vis, tab_pitch, tab_team, tab_tech = st.tabs([
+    tab_vis, tab_pitch, tab_tech = st.tabs([
         "Visibility & Scheduling",
-        "Edit Pitch Deck",
-        "Manage Team",
+        "Edit Documentation",
         "Tech Docs Notes",
     ])
 
@@ -974,7 +973,7 @@ def _render_admin_panel(cfg: dict):
                 st.success("Hero updated.")
                 st.rerun()
 
-        st.markdown("#### Pitch Deck Sections")
+        st.markdown("#### Documentation Sections")
         for sec in cfg.get("pitch_deck", {}).get("sections", []):
             sid = sec["id"]
             with st.expander(f"{sec.get('number', '')} — {sec.get('title', '')}"):
@@ -1006,7 +1005,7 @@ def _render_admin_panel(cfg: dict):
                         tracker.record_event("docs_config_updated", module="admin", metadata={"deleted_section": sid})
                         st.rerun()
 
-        with st.expander("+ Add New Pitch Deck Section"):
+        with st.expander("+ Add New Documentation Section"):
             with st.form("add_pitch_sec_form"):
                 nt = st.text_input("New Section Title")
                 ns = st.text_input("Subtitle")
@@ -1019,55 +1018,10 @@ def _render_admin_panel(cfg: dict):
                     else:
                         docs_mgr.add_pitch_section(nt, ns, nsum, nbul.splitlines(), nmet)
                         tracker.record_event("docs_config_updated", module="admin", metadata={"added_section": nt})
-                        st.success("New Pitch Deck section added.")
+                        st.success("New Documentation section added.")
                         st.rerun()
 
-    # 3. Manage Team (with Pillow auto-resize)
-    with tab_team:
-        st.markdown("#### Add Team Member (Photo auto-resized to 240×240 px)")
-        with st.form("add_team_form", clear_on_submit=True):
-            tc1, tc2 = st.columns(2)
-            t_name = tc1.text_input("Full Name *")
-            t_role = tc2.text_input("Role / Title *")
-            t_email = st.text_input("Email *")
-            t_bio = st.text_area("Short Bio", height=75)
-            t_img = st.file_uploader("Profile Photo (JPG/PNG — automatically cropped & resized)", type=["jpg", "jpeg", "png", "webp"])
-            if st.form_submit_button("Add Team Member", type="primary"):
-                if not t_name.strip() or not t_role.strip() or not t_email.strip():
-                    st.error("Name, Role, and Email are required.")
-                else:
-                    img_bytes = t_img.getvalue() if t_img is not None else None
-                    docs_mgr.add_team_member(t_name, t_role, t_email, t_bio, image_bytes=img_bytes)
-                    tracker.record_event("docs_config_updated", module="admin", metadata={"team_added": t_name})
-                    st.success(f"Added {t_name} to Team.")
-                    st.rerun()
-
-        st.markdown("#### Existing Team Members")
-        for m in cfg.get("team", []):
-            mid = m["id"]
-            with st.expander(f"{m.get('name', '')} — {m.get('role', '')}"):
-                with st.form(f"edit_team_{mid}"):
-                    ec1, ec2 = st.columns(2)
-                    en = ec1.text_input("Full Name", value=m.get("name", ""), key=f"tn_{mid}")
-                    er = ec2.text_input("Role", value=m.get("role", ""), key=f"tr_{mid}")
-                    ee = st.text_input("Email", value=m.get("email", ""), key=f"te_{mid}")
-                    eb = st.text_area("Bio", value=m.get("bio", ""), height=70, key=f"tb_{mid}")
-                    eimg = st.file_uploader("Replace Photo (optional, auto-resized)", type=["jpg", "jpeg", "png", "webp"], key=f"ti_{mid}")
-                    bc1, bc2 = st.columns([0.75, 0.25])
-                    if bc1.form_submit_button("Update Member", type="primary"):
-                        docs_mgr.update_team_member(
-                            mid, en, er, ee, eb,
-                            image_bytes=(eimg.getvalue() if eimg is not None else None),
-                        )
-                        tracker.record_event("docs_config_updated", module="admin", metadata={"team_updated": en})
-                        st.success("Member updated.")
-                        st.rerun()
-                    if bc2.form_submit_button("Remove"):
-                        docs_mgr.delete_team_member(mid)
-                        tracker.record_event("docs_config_updated", module="admin", metadata={"team_deleted": mid})
-                        st.rerun()
-
-    # 4. Tech Docs Settings
+    # 3. Tech Docs Settings
     with tab_tech:
         td = cfg.get("tech_docs", {})
         with st.form("edit_tech_form"):
@@ -1105,10 +1059,9 @@ if not access["allowed"] and st.session_state.docs_admin_unlocked:
     )
 
 NAV_TABS = [
-    "Pitch Deck",
+    "Documentation",
     "Technical Docs",
     "Live Dashboard",
-    "Team",
     "Admin Panel",
 ]
 if st.session_state.docs_active_tab not in NAV_TABS:
@@ -1122,13 +1075,11 @@ chosen_tab = st.radio(
     key="docs_active_tab",
 )
 
-if chosen_tab == "Pitch Deck":
+if chosen_tab == "Documentation":
     _render_pitch_deck(cfg, snapshot)
 elif chosen_tab == "Technical Docs":
     _render_tech_docs(cfg, snapshot)
 elif chosen_tab == "Live Dashboard":
     _render_live_dashboard(snapshot)
-elif chosen_tab == "Team":
-    _render_team_section(cfg)
 else:
     _render_admin_panel(cfg)
