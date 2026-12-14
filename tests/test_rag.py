@@ -3,10 +3,13 @@ Automated Pytest / Unittest Suite for NagorikAI (GovCopilot).
 Validates Hybrid Vector Store, Dalal-Free anti-bribery guardrail, and Vision document auditor.
 """
 
+import base64
+import io
 import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,6 +19,8 @@ from src.dalal_detector import DalalDetector
 from src.rag_engine import RAGEngine
 from src.vision_checker import DocumentVisionChecker
 from src.history_manager import ChatHistoryManager, DEFAULT_CHAT_TITLE
+from src.docs_manager import DocsManager, DHAKA_TZ
+from src.telemetry import TelemetryTracker, collect_live_system_snapshot
 
 class TestNagorikAI(unittest.TestCase):
     @classmethod
@@ -100,6 +105,65 @@ class TestNagorikAI(unittest.TestCase):
 
             mgr.delete_conversation(conv["id"])
             self.assertIsNone(mgr.get_conversation(conv["id"]))
+
+    def test_docs_access_toggle_and_schedule(self):
+        """Verifies ON, OFF, and SCHEDULED date-range visibility rules for /docs."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = os.path.join(tmpdir, "docs_config.json")
+            dm = DocsManager(cfg_path)
+
+            # Default is ON
+            self.assertTrue(dm.evaluate_access()["allowed"])
+
+            # OFF -> inaccessible
+            dm.update_access_control("OFF", "2026-12-01T00:00", "2026-12-31T23:59", "Locked", "Off")
+            res_off = dm.evaluate_access()
+            self.assertFalse(res_off["allowed"])
+            self.assertEqual(res_off["mode"], "OFF")
+
+            # SCHEDULED -> inside window allowed, outside window blocked
+            dm.update_access_control("SCHEDULED", "2026-12-10T09:00", "2026-12-20T18:00", "Sched", "Window")
+            inside_dt = datetime(2026, 12, 14, 12, 0, tzinfo=DHAKA_TZ)
+            outside_dt = datetime(2026, 12, 25, 12, 0, tzinfo=DHAKA_TZ)
+            self.assertTrue(dm.evaluate_access(now=inside_dt)["allowed"])
+            self.assertFalse(dm.evaluate_access(now=outside_dt)["allowed"])
+
+    def test_docs_pitch_and_team_auto_resize(self):
+        """Verifies Pitch Deck edits persist immediately and team photos auto-resize to 240x240."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg_path = os.path.join(tmpdir, "docs_config.json")
+            dm = DocsManager(cfg_path)
+
+            dm.update_hero({"tagline": "Updated Live Tagline"})
+            self.assertEqual(dm.load()["pitch_deck"]["hero"]["tagline"], "Updated Live Tagline")
+
+            new_sec = dm.add_pitch_section("Traction", "Pilot Metrics", "Summary", ["Bullet 1"], "100% Uptime")
+            self.assertTrue(any(s["id"] == new_sec["id"] for s in dm.load()["pitch_deck"]["sections"]))
+
+            # Create non-square 800x400 image and verify auto-resize to 240x240
+            buf = io.BytesIO()
+            Image.new("RGB", (800, 400), color=(0, 106, 78)).save(buf, format="PNG")
+            member = dm.add_team_member("Test Member", "Engineer", "test@example.com", "Bio", image_bytes=buf.getvalue())
+            encoded = member["avatar_uri"].split(",", 1)[1]
+            with Image.open(io.BytesIO(base64.b64decode(encoded))) as resized:
+                self.assertEqual(resized.size, (240, 240))
+
+    def test_live_telemetry_reflects_in_snapshot(self):
+        """Verifies app events dynamically update the /docs live telemetry snapshot."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tel_path = os.path.join(tmpdir, "telemetry.json")
+            hist_path = os.path.join(tmpdir, "chat_history.json")
+            tracker = TelemetryTracker(tel_path)
+            tracker.record_event("rag_query", "chat", {"dalal_flagged": True, "savings_bdt": 4975, "mode": "Gemini"})
+            tracker.record_event("vision_audit", "vision", {"doc_type": "nid"})
+
+            base_dir = os.path.dirname(self.data_dir)
+            snap = collect_live_system_snapshot(base_dir, tel_path, hist_path, self.data_dir)
+            self.assertGreaterEqual(snap["kpis"]["queries"], 1)
+            self.assertGreaterEqual(snap["kpis"]["dalal_alerts"], 1)
+            self.assertGreaterEqual(snap["kpis"]["savings_bdt"], 4975)
+            self.assertGreaterEqual(snap["kpis"]["vision_audits"], 1)
+            self.assertEqual(snap["kpis"]["services_covered"], 3)
 
 
 if __name__ == "__main__":

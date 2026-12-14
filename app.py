@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from src.history_manager import ChatHistoryManager, DEFAULT_CHAT_TITLE
 from src.rag_engine import RAGEngine
 from src.speech_utils import text_to_bangla_speech
+from src.telemetry import TelemetryTracker
 from src.vision_checker import DocumentVisionChecker
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,7 @@ LOGO_PATH = os.path.join(_BASE_DIR, "assets", "nagorik_logo.png")
 MAIN_LOGO_PATH = os.path.join(_BASE_DIR, "assets", "nagorik_main_logo.png")
 DATA_DIR = os.path.join(_BASE_DIR, "data")
 HISTORY_PATH = os.path.join(_BASE_DIR, "scratch", "chat_history.json")
+TELEMETRY_PATH = os.path.join(_BASE_DIR, "scratch", "telemetry.json")
 
 st.set_page_config(
     page_title="NagorikAI | নাগরিক সেবা ও তথ্য সহায়িকা",
@@ -223,6 +225,19 @@ st.markdown("""
     }
     [data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {
         background-color: #00553e !important;
+    }
+    [data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {
+        border-radius: 7px !important;
+        font-size: 0.9rem !important;
+        font-weight: 600 !important;
+        padding: 0.48rem 0.75rem !important;
+        color: #006a4e !important;
+        background-color: #ecfdf5 !important;
+        border: 1px solid #a7f3d0 !important;
+        margin-top: 4px !important;
+    }
+    [data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"]:hover {
+        background-color: #d1fae5 !important;
     }
 
     .active-hist-pill {
@@ -572,7 +587,18 @@ def get_history_manager():
     return ChatHistoryManager(HISTORY_PATH)
 
 
+@st.cache_resource
+def get_telemetry_tracker():
+    """Returns live zero-PII telemetry tracker synced with /docs."""
+    return TelemetryTracker(TELEMETRY_PATH)
+
+
 history_mgr = get_history_manager()
+telemetry = get_telemetry_tracker()
+
+if "session_telemetry_logged" not in st.session_state:
+    telemetry.record_event("session_started", module="app")
+    st.session_state.session_telemetry_logged = True
 
 if "app_started" not in st.session_state:
     st.session_state.app_started = False
@@ -696,6 +722,12 @@ with st.sidebar:
     ):
         st.session_state.app_started = False
         st.rerun()
+
+    st.page_link(
+        "pages/docs.py",
+        label="ডকুমেন্টেশন ও পিচ ডেক (/docs)",
+        use_container_width=True,
+    )
 
     st.markdown("---")
     st.session_state.enable_voice = st.checkbox(
@@ -904,8 +936,22 @@ def render_chat_workspace():
             if st.session_state.enable_voice:
                 try:
                     audio_path = text_to_bangla_speech(answer_text)
+                    if audio_path:
+                        telemetry.record_event("tts_generated", module="voice")
                 except Exception:
                     audio_path = None
+
+        telemetry.record_event(
+            "rag_query",
+            module="chat",
+            metadata={
+                "mode": mode,
+                "dalal_flagged": bool(dalal_alert),
+                "savings_bdt": dalal_alert.get("difference_amount", 0) if dalal_alert else 0,
+                "service": (dalal_alert or {}).get("service", "general"),
+                "sources_count": len(sources),
+            },
+        )
 
         history_mgr.add_message(conv_id, "user", active_prompt)
         history_mgr.add_message(
@@ -1088,6 +1134,14 @@ def render_vision_view():
                 if "error" in result:
                     st.error(result["error"])
                 else:
+                    telemetry.record_event(
+                        "vision_audit",
+                        module="vision",
+                        metadata={
+                            "doc_type": doc_category[0],
+                            "mode": result.get("mode", "Audit"),
+                        },
+                    )
                     st.success(f"নিরীক্ষা সম্পন্ন হয়েছে ({result.get('mode', 'Audit')})।")
                     st.markdown(result["report_bn"])
         else:

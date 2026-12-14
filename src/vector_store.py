@@ -201,6 +201,9 @@ class HybridVectorStore:
             with open(fpath, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
+            if not isinstance(data, dict) or "service_id" not in data:
+                continue
+
             service_id = data.get("service_id", fname.replace(".json", ""))
             service_name = data.get("service_name_bn", "")
             official_url = data.get("official_url", "")

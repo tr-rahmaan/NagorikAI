@@ -1,0 +1,103 @@
+{
+  "access_control": {
+    "mode": "ON",
+    "start_at": "2026-12-14T00:00",
+    "end_at": "2027-12-14T23:59",
+    "timezone": "Asia/Dhaka",
+    "restricted_title": "Documentation Access Restricted",
+    "restricted_message": "This /docs portal is currently restricted by the project administrator. Please contact the NagorikAI team or sign in with administrator credentials below."
+  },
+  "pitch_deck": {
+    "hero": {
+      "project_name": "NagorikAI (নাগরিক AI)",
+      "tagline": "GovCopilot & Dalal-Free Citizen Assistant for Bangladesh Public Services",
+      "event_badge": "International AI Builders Congress 2026",
+      "track": "GovTech • Public Administrative Transparency • Citizen First",
+      "elevator_pitch": "A strictly grounded, bilingual Bangla & Banglish AI assistant that gives citizens exact statutory fees, required documents, pre-submission document audits, and active anti-corruption alerts—eliminating reliance on predatory middlemen (dalals).",
+      "live_url": "https://nagorikai.streamlit.app",
+      "repo_url": "https://github.com/tr-rahmaan/NagorikAI"
+    },
+    "sections": [
+      {
+        "id": "problem",
+        "number": "01",
+        "title": "The Citizen Problem & Economic Exploitation",
+        "subtitle": "Information asymmetry creates a 2,500% corruption markup",
+        "summary": "Every year, millions of Bangladeshi citizens require National ID (NID) corrections, e-Passports, and Land Mutation (e-Namjari). Complex gazettes and fear of rejection push citizens toward unauthorized middlemen (dalals).",
+        "bullets": [
+          "Dalals routinely charge ৳5,000–৳30,000 for services capped by law at ৳230–৳4,025 (up to 2,500% markup).",
+          "Rural applicants travel hours to district offices only to be rejected over missing seals or mismatched names.",
+          "Legal circulars are written in dense bureaucratic Bangla, creating a sharp literacy and digital access barrier."
+        ],
+        "highlight_metric": "Up to 2,500% informal fee markup eliminated"
+      },
+      {
+        "id": "solution",
+        "number": "02",
+        "title": "The Solution: Dual-Engine Civic Architecture",
+        "subtitle": "Zero-hallucination RAG paired with an active anti-corruption shield",
+        "summary": "NagorikAI unifies verified government portals into one formal, accessible assistant built specifically for Bangla, phonetic Banglish, and spoken Bengali audio.",
+        "bullets": [
+          "Grounded RAG Engine: Hybrid BM25 + Bengali morphological stemmer retrieves verified gazette chunks with direct portal citations.",
+          "Deterministic Offline Fallback: Guarantees 100% uptime even when external cloud LLM APIs time out or are unreachable.",
+          "Bangla Voice Narration (gTTS): Converts sanitized official instructions into clear Bengali audio for low-literacy accessibility."
+        ],
+        "highlight_metric": "Zero-hallucination citation policy + Offline resilience"
+      },
+      {
+        "id": "guardrail",
+        "number": "03",
+        "title": "Dalal-Free Guardrail & Document Pre-Verification",
+        "subtitle": "Real-time extortion detection and pre-flight document inspection",
+        "summary": "NagorikAI goes beyond passive Q&A by actively protecting citizens' money before they pay a broker and auditing their paperwork before they visit an office.",
+        "bullets": [
+          "DalalDetector scans queries for broker phrases and inflated amounts, displaying exact savings vs. statutory fees.",
+          "Surfaces direct escalation helplines: ACC Anti-Corruption (106), NID (105), e-Passport (16445), Land (16122), Police (999).",
+          "Multimodal Document Vision Inspector checks uploaded NIDs, passport slips, land deeds, and certificates for legibility and resolution."
+        ],
+        "highlight_metric": "Direct escalation to ACC Hotline 106 & 16122"
+      },
+      {
+        "id": "impact",
+        "number": "04",
+        "title": "Social Impact & UN SDG Alignment",
+        "subtitle": "Measurable public accountability for 170M+ citizens",
+        "summary": "Designed as Digital Public Infrastructure (DPI) that restores citizen trust, reduces wasted travel, and democratizes public administrative rights.",
+        "bullets": [
+          "SDG 16 (Peace, Justice & Strong Institutions): Combats petty bribery and enforces statutory fee transparency.",
+          "SDG 10 (Reduced Inequalities): Banglish phonetic understanding + Bangla voice output serve rural and non-technical users.",
+          "SDG 9 (Industry, Innovation & Infrastructure): Lightweight JSON + BM25 architecture runs reliably on minimal cloud compute."
+        ],
+        "highlight_metric": "Aligned with UN SDGs 16, 10 & 9"
+      },
+      {
+        "id": "roadmap",
+        "number": "05",
+        "title": "Scalability & National Deployment Roadmap",
+        "subtitle": "Modular knowledge schema engineered for rapid ministry expansion",
+        "summary": "Adding a new government service requires only a verified JSON gazette file—zero model retraining or pipeline rewrites.",
+        "bullets": [
+          "Phase 1 (Live): NID Correction, e-Passport, and e-Namjari Land Mutation with automated pytest verification.",
+          "Phase 2 (Next): Birth Registration (BRIS), Trade License, and Union Digital Center (UDC) kiosk mode.",
+          "Phase 3 (Scale): Official a2i / National Helpline 333 API integration and district-level analytics."
+        ],
+        "highlight_metric": "Plug-and-play JSON gazette ingestion"
+      }
+    ]
+  },
+  "tech_docs": {
+    "architecture_notes": "NagorikAI separates presentation (Streamlit multi-page UI), safety guardrails (DalalDetector), retrieval (HybridVectorStore with Bengali morphological suffix stemming), LLM synthesis (Google Gemini with 3.5s ThreadPoolExecutor timeout + deterministic fallback), and live telemetry.",
+    "security_notes": "Zero-PII persistence: citizen document uploads are inspected ephemerally and telemetry logs record only aggregate event counters and sanitized metadata—never user query text or personal IDs."
+  },
+  "team": [
+    {
+      "id": "member_lead",
+      "name": "Tamima Rahman Choity",
+      "role": "Founder & Lead AI Engineer",
+      "email": "trrahmaan@gmail.com",
+      "bio": "Architected NagorikAI's grounded RAG engine, Dalal-Free guardrail, multimodal document auditor, and institutional UI.",
+      "avatar_uri": "data:image/png;base64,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"
+    }
+  ],
+  "updated_at": "2026-12-14T22:16:39+06:00"
+}
