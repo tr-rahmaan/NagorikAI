@@ -20,6 +20,7 @@ if _BASE_DIR not in sys.path:
     sys.path.insert(0, _BASE_DIR)
 
 from src.docs_manager import DocsManager, DHAKA_TZ
+from src.mcp_client import MCPClientBridge
 from src.telemetry import TelemetryTracker, collect_live_system_snapshot
 
 LOGO_PATH = os.path.join(_BASE_DIR, "assets", "nagorik_logo.png")
@@ -782,6 +783,69 @@ collect_live_system_snapshot(...) -> {kpis, knowledge_base, features, apis, tech
         )
         if test_info["test_names"]:
             st.code("\n".join(test_info["test_names"]), language="text")
+
+    st.divider()
+    st.subheader("6. Model Context Protocol (MCP) Server & Client Inventory")
+    mcp_inv = snapshot.get("mcp_inventory", {})
+    m_col1, m_col2, m_col3, m_col4 = st.columns(4)
+    m_col1.metric("MCP Server", mcp_inv.get("server_name", "nagorik-ai"))
+    m_col2.metric("MCP Tools", mcp_inv.get("tools_count", 0))
+    m_col3.metric(
+        "Resources + Templates",
+        mcp_inv.get("resources_count", 0) + mcp_inv.get("resource_templates_count", 0),
+    )
+    m_col4.metric("MCP Prompts", mcp_inv.get("prompts_count", 0))
+
+    mcp_table = [
+        {
+            "Component": "NagorikAI MCP Server",
+            "Module": mcp_inv.get("entrypoint", "src/mcp_server.py"),
+            "Transports": ", ".join(mcp_inv.get("transports", [])),
+            "Endpoints": f"{mcp_inv.get('tools_count', 0)} tools, {mcp_inv.get('resources_count', 0)} resources, {mcp_inv.get('resource_templates_count', 0)} template, {mcp_inv.get('prompts_count', 0)} prompts",
+            "Reuse": "Drop-in .mcp.json for Claude, Cursor, Antigravity & external agents",
+        },
+        {
+            "Component": "NagorikAI MCP Client Bridge",
+            "Module": mcp_inv.get("client_bridge", "src/mcp_client.py"),
+            "Transports": "stdio (JSON-RPC 2.0)",
+            "Endpoints": "initialize, list_tools, call_tool, read_resource",
+            "Reuse": "Reusable Python ClientSession wrapper for automated verification",
+        },
+    ]
+    st.dataframe(mcp_table, use_container_width=True, hide_index=True)
+
+    c_mcp1, c_mcp2 = st.columns(2, gap="medium")
+    with c_mcp1:
+        st.markdown("**Exposed MCP Endpoints:**")
+        st.code(
+            "Tools: " + ", ".join(mcp_inv.get("tools", [])) + "\n"
+            + "Resources: " + ", ".join(mcp_inv.get("resources", [])) + "\n"
+            + "Templates: " + ", ".join(mcp_inv.get("resource_templates", [])) + "\n"
+            + "Prompts: " + ", ".join(mcp_inv.get("prompts", [])),
+            language="text",
+        )
+    with c_mcp2:
+        st.markdown("**Client Config (`.mcp.json`):**")
+        st.code(
+            '{\n  "mcpServers": {\n    "nagorik-ai": {\n      "command": "python3",\n      "args": ["src/mcp_server.py", "--transport", "stdio"]\n    }\n  }\n}',
+            language="json",
+        )
+
+    if st.button("Run Live MCP Handshake & Tool Probe (stdio)", type="primary", key="btn_mcp_probe"):
+        with st.spinner("Running live JSON-RPC 2.0 MCP handshake & tool call..."):
+            try:
+                bridge = MCPClientBridge()
+                handshake = bridge.inspect_server_sync()
+                tool_res = bridge.call_tool_sync(
+                    "scan_dalal_extortion",
+                    {"query": "পাসপোর্টের জন্য দালাল ৮০০০ টাকা চাচ্ছে"},
+                )
+                st.success(
+                    f"MCP Connected ({handshake['protocol_version']}) via {handshake['transport']} in {handshake['latency_ms']} ms — {handshake['total_endpoints']} endpoints verified."
+                )
+                st.json({"handshake": handshake, "sample_tool_call": tool_res})
+            except Exception as exc:
+                st.error(f"MCP probe failed: {exc}")
 
 
 def _render_live_dashboard(snapshot: dict):

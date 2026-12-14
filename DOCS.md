@@ -15,7 +15,7 @@ The `/docs` module is your single source of truth — a clear pitch deck for jud
 
 1. **`/docs` Route (`pages/docs.py`)**: Exposed natively by Streamlit multipage routing at `/docs` (`https://nagorikai.streamlit.app/docs`) and linked directly from the `app.py` sidebar.
 2. **Pitch Deck Sections (`config/docs_config.json`)**: Structured Hero + 5 editable sections covering the citizen problem, dual-engine solution, Dalal-Free guardrail, UN SDG impact, and deployment roadmap.
-3. **Technical Docs (`pages/docs.py`)**: Includes inline responsive SVG System Architecture and Data-Flow diagrams (plus Mermaid source), live-inspected `requirements.txt` tech stack, API & internal module contracts, and dynamic automated test counts.
+3. **Technical Docs (`pages/docs.py`)**: Includes inline responsive SVG System Architecture and Data-Flow diagrams (plus Mermaid source), live-inspected `requirements.txt` tech stack, API & internal module contracts, dynamic automated test counts, and the **Model Context Protocol (MCP)** Server & Client Inventory with a live `stdio` handshake probe (`src/mcp_server.py` + `src/mcp_client.py` + `.mcp.json`).
 4. **Live Data Connection (`src/telemetry.py`)**: Aggregates live state directly from:
    - `data/*.json` (verified govt service gazettes & `HybridVectorStore` chunk counts)
    - `scratch/chat_history.json` (active conversations, queries, Dalal alerts, potential BDT savings)

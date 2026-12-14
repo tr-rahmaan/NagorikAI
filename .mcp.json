@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "nagorik-ai": {
+      "command": "python3",
+      "args": ["src/mcp_server.py", "--transport", "stdio"],
+      "env": {
+        "PYTHONPATH": "."
+      }
+    }
+  }
+}

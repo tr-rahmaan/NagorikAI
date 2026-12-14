@@ -272,7 +272,20 @@ def _check_api_health(gemini_key: Optional[str]) -> List[Dict[str, str]]:
     except Exception:
         has_pil = False
 
+    has_mcp = False
+    try:
+        from mcp.server.fastmcp import FastMCP  # noqa: F401
+        has_mcp = True
+    except Exception:
+        has_mcp = False
+
     return [
+        {
+            "name": "NagorikAI MCP Server & Client",
+            "endpoint": "src/mcp_server.py (stdio / streamable-http / sse)",
+            "status": "Online (Protocol Ready)" if has_mcp else "SDK Missing",
+            "detail": "6 MCP tools, 3 resources + 1 template, 2 grounding prompts",
+        },
         {
             "name": "Google Gemini LLM API",
             "endpoint": "google-genai (gemini-3.5-flash-lite / 3.5-flash)",
@@ -306,6 +319,30 @@ def _check_api_health(gemini_key: Optional[str]) -> List[Dict[str, str]]:
     ]
 
 
+def _inspect_mcp_inventory() -> Dict[str, Any]:
+    """Introspects NagorikAI's MCP server endpoints & transports lazily."""
+    try:
+        from src.mcp_server import get_mcp_inventory
+        return get_mcp_inventory()
+    except Exception as exc:
+        return {
+            "server_name": "nagorik-ai",
+            "entrypoint": "src/mcp_server.py",
+            "client_bridge": "src/mcp_client.py",
+            "transports": ["stdio", "streamable-http", "sse"],
+            "tools_count": 0,
+            "tools": [],
+            "resources_count": 0,
+            "resources": [],
+            "resource_templates_count": 0,
+            "resource_templates": [],
+            "prompts_count": 0,
+            "prompts": [],
+            "total_endpoints": 0,
+            "error": str(exc),
+        }
+
+
 def collect_live_system_snapshot(
     base_dir: str,
     telemetry_path: str,
@@ -327,6 +364,7 @@ def collect_live_system_snapshot(
     tests = _inspect_test_suite(base_dir)
     stack = _inspect_tech_stack(base_dir)
     apis = _check_api_health(gemini_key)
+    mcp_inv = _inspect_mcp_inventory()
 
     total_queries = max(int(counters.get("rag_query", 0)), hist["user_queries"])
     total_sessions = max(int(counters.get("session_started", 0)), hist["total_conversations"])
@@ -335,6 +373,7 @@ def collect_live_system_snapshot(
     total_vision = int(counters.get("vision_audit", 0))
     total_tts = max(int(counters.get("tts_generated", 0)), hist["tts_audio_count"])
     total_docs_views = int(counters.get("docs_viewed", 0))
+    total_mcp_calls = int(counters.get("mcp_tool_call", 0)) + int(counters.get("mcp_handshake", 0))
 
     features = [
         {
@@ -379,6 +418,12 @@ def collect_live_system_snapshot(
             "status": "Production Live",
             "live_metric": f"{total_docs_views} views recorded",
         },
+        {
+            "feature": "Model Context Protocol (MCP) Server & Client",
+            "module": "src/mcp_server.py + src/mcp_client.py",
+            "status": "Protocol Ready",
+            "live_metric": f"{mcp_inv['total_endpoints']} endpoints | {total_mcp_calls} MCP calls",
+        },
     ]
 
     return {
@@ -394,12 +439,15 @@ def collect_live_system_snapshot(
             "vision_audits": total_vision,
             "tts_generations": total_tts,
             "docs_views": total_docs_views,
+            "mcp_endpoints": mcp_inv["total_endpoints"],
+            "mcp_calls": total_mcp_calls,
             "test_count": tests["test_count"],
         },
         "knowledge_base": kb,
         "history_stats": hist,
         "features": features,
         "apis": apis,
+        "mcp_inventory": mcp_inv,
         "tech_stack": stack,
         "tests": tests,
         "events": events,

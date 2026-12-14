@@ -20,6 +20,8 @@ from src.rag_engine import RAGEngine
 from src.vision_checker import DocumentVisionChecker
 from src.history_manager import ChatHistoryManager, DEFAULT_CHAT_TITLE
 from src.docs_manager import DocsManager, DHAKA_TZ
+from src.mcp_client import MCPClientBridge
+from src.mcp_server import get_mcp_inventory
 from src.telemetry import TelemetryTracker, collect_live_system_snapshot
 
 class TestNagorikAI(unittest.TestCase):
@@ -164,6 +166,30 @@ class TestNagorikAI(unittest.TestCase):
             self.assertGreaterEqual(snap["kpis"]["savings_bdt"], 4975)
             self.assertGreaterEqual(snap["kpis"]["vision_audits"], 1)
             self.assertEqual(snap["kpis"]["services_covered"], 3)
+
+    def test_mcp_server_inventory_and_stdio_roundtrip(self):
+        """Verifies real MCP stdio handshake, tool invocation, and resource read."""
+        inv = get_mcp_inventory()
+        self.assertEqual(inv["server_name"], "nagorik-ai")
+        self.assertEqual(inv["tools_count"], 6)
+        self.assertEqual(inv["resources_count"] + inv["resource_templates_count"], 4)
+        self.assertEqual(inv["prompts_count"], 2)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bridge = MCPClientBridge(telemetry_path=os.path.join(tmpdir, "tel.json"))
+            hs = bridge.inspect_server_sync()
+            self.assertEqual(hs["status"], "connected")
+            self.assertEqual(hs["total_endpoints"], 12)
+
+            tool_res = bridge.call_tool_sync(
+                "get_statutory_fees",
+                {"service_id": "land_mutation"},
+            )
+            self.assertFalse(tool_res["is_error"])
+            self.assertEqual(tool_res["result"]["service_id"], "land_mutation")
+
+            hotlines = bridge.read_resource_sync("nagorik://hotlines")
+            self.assertIn("106", hotlines["content"])
 
 
 if __name__ == "__main__":
