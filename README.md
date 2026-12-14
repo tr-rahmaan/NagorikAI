@@ -3,10 +3,12 @@
 **Official Entry for the International AI Builders Congress 2026**
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://nagorikai.streamlit.app)
-[![Tests Passing](https://img.shields.io/badge/pytest-7%20passed%20(100%25)-brightgreen.svg)](tests/test_rag.py)
+[![Docs Portal](https://img.shields.io/badge/Docs%20%26%20Live%20Telemetry-%2Fdocs-006a4e.svg)](https://nagorikai.streamlit.app/docs)
+[![MCP Server](https://img.shields.io/badge/MCP-12%20Endpoints%20(stdio%20%7C%20HTTP%20%7C%20SSE)-1e3a8a.svg)](.mcp.json)
+[![Tests Passing](https://img.shields.io/badge/pytest-12%20passed%20(100%25)-brightgreen.svg)](tests/test_rag.py)
 [![Model](https://img.shields.io/badge/LLM-Gemini%203.5%2F3.8%20Flash-blue.svg)](https://ai.google.dev)
 [![Hotline](https://img.shields.io/badge/ACC%20Hotline-106%20(দুদক)-red.svg)](https://acc.org.bd)
-[![SDG Alignment](https://img.shields.io/badge/UN%20SDGs-16%20%7C%2010%20%7C%209-orange.svg)](#-5-social-impact--un-sdg-alignment)
+[![SDG Alignment](https://img.shields.io/badge/UN%20SDGs-16%20%7C%2010%20%7C%209-orange.svg)](#-6-social-impact--un-sdg-alignment)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > *"We are not just building an AI chatbot. We are building a bridge between citizens and the public services they deserve."*
@@ -30,84 +32,113 @@ Every year, millions of citizens across Bangladesh require frontline public admi
 
 ---
 
-## 💡 2. The Solution: Dual-Engine Architecture
+## 💡 2. How NagorikAI Works: Dual-Engine Civic & MCP Architecture
 
-**NagorikAI** bridges this crisis through two tightly integrated paradigms:
+**NagorikAI** guides citizens through a formal institutional workflow—starting with a **How It Works** onboarding screen before launching the AI assistant, maintaining ChatGPT/Gemini-style persistent conversation history in the sidebar, exposing a live **`/docs`** portal, and serving its capabilities over the **Model Context Protocol (MCP)**.
 
 ```mermaid
 flowchart TD
-    UserQuery["Citizen Query (Bangla / Banglish / Voice)"] --> InputSanitizer["Bengali Morphological Stemmer & Normalizer"]
-    InputSanitizer --> ServiceRouter{"Intent Classifier"}
-    
-    ServiceRouter -->|"Query Intent"| BM25["BM25 Vector Search & RAG Engine\n(Verified Govt Gazette Chunks)"]
-    ServiceRouter -->|"Fee / Broker Claim"| DalalEngine["Dalal-Free Rule Engine\n(Pattern Matching & Statutory Comparison)"]
-    
-    BM25 --> GeminiLLM["Gemini Multimodal LLM\n(Institutional Bengali Prompting)"]
+    Citizen["Citizen (Web / Mobile / Voice)"] --> HowScreen["Formal 'How It Works' Onboarding (app.py)"]
+    HowScreen --> Workspace["Civic AI Workspace + Sidebar History (ChatHistoryManager)"]
+    Workspace --> Router{"Service & Guardrail Pipeline"}
+
+    Router -->|"Retrieval"| BM25["HybridVectorStore (BM25 + Banglish Stemmer)\ndata/*.json Official Gazettes"]
+    Router -->|"Fee / Broker Scan"| DalalEngine["DalalDetector (ACC 106 & Savings Calculator)"]
+    Router -->|"Document Photo"| Vision["DocumentVisionChecker (Gemini Vision + Heuristics)"]
+
+    BM25 --> GeminiLLM["Gemini Multimodal LLM (3.5s Timeout)"]
     GeminiLLM --> FallbackCheck{"API Available?"}
-    
-    FallbackCheck -->|"Online"| OutputSynthesizer["Citizen Response Builder"]
-    FallbackCheck -->|"Offline / Timeout"| DeterministicEngine["Deterministic Offline Engine\n(Zero-Downtime Gazette Rules)"]
-    DeterministicEngine --> OutputSynthesizer
-    
-    DalalEngine -->|"Extortion Detected"| AlertBanner["🚨 ACC Hotline 106 Alert Banner\nPotential Citizen Savings Pill"]
-    AlertBanner --> OutputSynthesizer
-    
-    OutputSynthesizer --> StreamlitUI["Streamlit Civic Web UI"]
-    OutputSynthesizer --> BanglaTTS["Bangla Voice Audio (gTTS)"]
+    FallbackCheck -->|"Online"| Synthesizer["Cited Bangla Response + Optional gTTS Audio"]
+    FallbackCheck -->|"Offline / Timeout"| Deterministic["Deterministic Offline Gazette Engine"]
+    Deterministic --> Synthesizer
+    DalalEngine -->|"Extortion Detected"| AlertBanner["ACC Hotline 106 Alert + Savings Pill"]
+    AlertBanner --> Synthesizer
+
+    Synthesizer --> Telemetry["Zero-PII TelemetryTracker (scratch/telemetry.json)"]
+    Telemetry --> DocsPortal["/docs Portal (pages/docs.py)\nDocumentation • Tech Docs • Live Dashboard • Admin"]
+
+    MCPServer["MCP Server: nagorik-ai (src/mcp_server.py)\n6 Tools • 4 Resources • 2 Prompts"] <-->|"stdio / streamable-http / sse"| MCPClient["MCPClientBridge (src/mcp_client.py)\n& External Agents (.mcp.json)"]
+    MCPServer --> BM25
+    MCPServer --> DalalEngine
+    MCPServer --> Vision
+    MCPServer --> Telemetry
 ```
 
 ### 1. GovCopilot (The Verified Public Assistant)
-* **Zero-Hallucination Grounding:** Answers are generated strictly from chunked, verified government gazettes and fee circulars.
+* **Formal Onboarding & History:** Opens with an institutional *How It Works* guide (`app.py`) and tracks multi-turn sessions grouped by date (`Today`, `Yesterday`, `Previous 7 Days`, `Older`) via `src/history_manager.py`.
+* **Zero-Hallucination Grounding:** Answers are generated strictly from chunked, verified government gazettes and fee circulars (`data/*.json`).
 * **Morphological Query Expansion:** Understands formal Bengali, colloquial Bengali, and phonetic Banglish (e.g., *"passporter fee koto"* $\rightarrow$ *"পাসপোর্টের সরকারি ফি কত"*).
 * **Deterministic Offline Engine:** If cloud APIs experience downtime, NagorikAI seamlessly falls back to local deterministic rule-trees with 100% service continuity.
 
 ### 2. Dalal-Free Guardrail (Active Anti-Corruption Shield)
 * **Real-Time Extortion Detection:** Scans queries for broker mentions, bribery phrases, and inflated fees (e.g., *"৮ হাজার টাকা চাচ্ছে"*).
 * **Savings Metric:** Instantly calculates the mathematical difference between the claimed rate and the gazetted fee (e.g., *"সম্ভাব্য নাগরিক সাশ্রয়: ৩,৯৭৫ টাকা"*).
-* **Direct Escalation Channels:** Surfaces one-click links to the Anti-Corruption Commission (**দুদক ১০৬**) and National Emergency Services (**৯৯৯**).
+* **Direct Escalation Channels:** Surfaces direct helpline references to the Anti-Corruption Commission (**দুদক ১০৬**), Land (**১৬১২২**), e-Passport (**১৬৪৪৫**), NID (**১০৫**), and Police (**৯৯৯**).
+
+### 3. Live `/docs` Single-Source Hub (`https://nagorikai.streamlit.app/docs`)
+* **Documentation View:** Editable product overview, problem/solution summary, live KPI strip, and live service coverage table read directly from `data/*.json`.
+* **Technical Docs:** Responsive inline SVG System Architecture & Data-Flow diagrams, live `requirements.txt` stack inspection, API contracts, and a live **MCP Handshake & Tool Probe**.
+* **Live Dashboard:** Real-time telemetry (sessions, queries, Dalal alerts, BDT savings protected, vision audits, TTS clips, and zero-PII event stream) synced from `app.py` via `src/telemetry.py`.
+* **Admin Panel:** Passcode-protected control panel (`DOCS_ADMIN_PASSWORD`, default `nagorik2026`) to edit documentation sections and toggle `/docs` visibility between **`ON`**, **`OFF`**, or **`SCHEDULED`** (Asia/Dhaka BST date/time window).
 
 ---
 
-## 🚀 3. Key Feature Matrix
+## 🔌 3. Model Context Protocol (MCP) Usage
 
-| Feature | Technical Implementation | Practical Citizen Benefit | Status |
+NagorikAI implements both an **MCP Server** (`src/mcp_server.py`) and an **MCP Client Bridge** (`src/mcp_client.py`) using the official `mcp` Python SDK (`FastMCP` + `ClientSession`), discoverable via [`.mcp.json`](.mcp.json).
+
+| Component | File | Transports | Endpoint Counts & Capabilities |
 | :--- | :--- | :--- | :--- |
-| **Strictly Grounded Bangla Q&A** | BM25 rank fusion + Token-boosted semantic vector store | Eliminates misinformation and fabricated rules | ✅ **Production Live** |
-| **Dalal-Free Protection Alert** | Regex & natural phrase pattern matching over gazette fee caps | Warns citizens against predatory rates in real time | ✅ **Production Live** |
-| **Statutory Fee Calculator** | Dynamic gazette breakdown (Base Fee + 15% VAT + Delivery) | Transparent cost breakdown before applying | ✅ **Production Live** |
-| **Interactive Document Checklist** | Dynamic category-aware checklist based on service rules | Prevents repeated trips to government offices | ✅ **Production Live** |
-| **Bangla Voice Output (TTS)** | High-fidelity Bengali audio synthesis via `gTTS` | Full accessibility for rural & non-literate citizens | ✅ **Production Live** |
-| **Document Vision Inspector** | Multimodal Gemini Vision document auditor + heuristic checks | Pre-flight check for blur, missing seals, and dates | ✅ **Production Live** |
+| **MCP Server (`nagorik-ai`)** | [`src/mcp_server.py`](src/mcp_server.py) | `stdio` (default), `streamable-http`, `sse` | **12 Endpoints Total:** **6 Tools**, **3 Static Resources + 1 Resource Template**, **2 Prompts** |
+| **MCP Client Bridge (`MCPClientBridge`)** | [`src/mcp_client.py`](src/mcp_client.py) | `stdio` (JSON-RPC 2.0) | `initialize`, `list_tools`, `list_resources`, `list_resource_templates`, `list_prompts`, `call_tool`, `read_resource` |
+| **Cross-Project Config** | [`.mcp.json`](.mcp.json) | `stdio` | Drop-in config for Claude Desktop, Cursor, Antigravity, and external MCP hosts |
+
+### Exposed MCP Endpoints:
+* **Tools (6):** `search_civic_gazette`, `ask_nagorik_rag`, `scan_dalal_extortion`, `get_statutory_fees`, `inspect_citizen_document`, `get_live_telemetry`
+* **Resources (3 + 1 Template):** `nagorik://services/catalog`, `nagorik://hotlines`, `nagorik://telemetry/snapshot`, `nagorik://service/{service_id}`
+* **Prompts (2):** `civic_grounding_prompt`, `dalal_audit_prompt`
 
 ---
 
-## 🛠️ 4. Technical Architecture & Tech Stack
+## 🚀 4. Key Feature Matrix
 
-* **Frontend Framework:** Python 3.10+, Streamlit with custom institutional styling (Government Green `#006A4E`, Deep Navy `#102238`, and Pure White `#FFFFFF`).
-* **Retrieval-Augmented Generation (RAG):**
-  * Custom Hybrid Vector Store with Bengali morphological token indexing.
-  * BM25 rank fusion with service-intent boosting (+30/-15 bias to prevent cross-service contamination).
-* **LLM Orchestration:**
-  * Primary: Google Gemini 3.5 Flash-Lite / Gemini 3.8 Flash (`gemini-3.5-flash-lite`).
-  * Fallback: ThreadPoolExecutor asynchronous fallback with local deterministic heuristic generation.
-* **Voice Synthesis:** Google Text-to-Speech (`gTTS`, `lang='bn'`) with regex sanitization to strip markdown, JSON, and URLs before audio generation.
-* **Computer Vision:** Multimodal Gemini Vision for document completeness, stamp visibility, and image resolution pre-flight validation.
+| Feature | Technical Implementation | Practical Citizen / Evaluator Benefit | Status |
+| :--- | :--- | :--- | :--- |
+| **Strictly Grounded Bangla Q&A** | BM25 rank fusion + Banglish expansion + Gemini / deterministic fallback | Eliminates misinformation and fabricated rules | ✅ **Production Live** |
+| **Dalal-Free Protection Alert** | Pattern matching & statutory fee cap comparison (`DalalDetector`) | Warns citizens against predatory rates in real time | ✅ **Production Live** |
+| **Statutory Fee & Checklist Module** | Dynamic gazette breakdown (Base Fee + 15% VAT + Delivery) | Transparent cost breakdown before applying | ✅ **Production Live** |
+| **Document Vision Inspector** | Multimodal Gemini Vision document auditor + resolution/heuristic checks | Pre-flight check for blur, missing seals, and legibility | ✅ **Production Live** |
+| **Bangla Voice Output (TTS)** | Bengali audio synthesis via `gTTS` with markdown/URL sanitization | Accessibility for rural & non-literate citizens | ✅ **Production Live** |
+| **Persistent Chat History** | Multi-session JSON persistence with date grouping (`ChatHistoryManager`) | ChatGPT/Gemini-style sidebar history & resume | ✅ **Production Live** |
+| **`/docs` Live Portal & Admin** | Streamlit `/docs` route + `DocsManager` + `TelemetryTracker` | Single source of truth with `ON`/`OFF`/`SCHEDULED` control | ✅ **Production Live** |
+| **MCP Server & Client Bridge** | `FastMCP` server (`12` endpoints) + `ClientSession` `stdio` probe | Standardized protocol reuse for external AI agents | ✅ **Production Live** |
 
 ---
 
-## 🌍 5. Social Impact & UN SDG Alignment
+## 🛠️ 5. Technical Architecture & Tech Stack
+
+* **Frontend Framework:** Python 3.10+, Streamlit (`app.py` + `pages/docs.py`) with institutional styling (`#006A4E` Government Green, `#0F172A` Deep Navy, `#FFFFFF` Pure White).
+* **Retrieval-Augmented Generation (RAG):** Custom `HybridVectorStore` with Bengali morphological suffix stemming, Banglish phonetic mapping, and service-intent boosting.
+* **LLM Orchestration:** Google Gemini (`google-genai` SDK) with 3.5s `ThreadPoolExecutor` timeout and local deterministic fallback.
+* **Protocol Layer:** Official `mcp` Python SDK (`FastMCP` server + `ClientSession` `stdio` bridge).
+* **Voice & Vision:** `gTTS` (`lang='bn'`) and `Pillow` + Gemini Multimodal Vision.
+* **State & Telemetry:** `ChatHistoryManager` (`scratch/chat_history.json`), `DocsManager` (`config/docs_config.json`), and zero-PII `TelemetryTracker` (`scratch/telemetry.json`).
+
+---
+
+## 🌍 6. Social Impact & UN SDG Alignment
 
 | UN Sustainable Development Goal | How NagorikAI Drives Real Impact |
 | :--- | :--- |
 | **SDG 16: Peace, Justice & Strong Institutions** | Actively reduces administrative corruption, promotes transparency in public expenditures, and connects citizens directly to statutory complaint helplines (**দুদক ১০৬**). |
 | **SDG 10: Reduced Inequalities** | Democratizes legal information for rural and marginalized populations through Banglish phonetic input and native Bangla voice narration. |
-| **SDG 9: Industry, Innovation & Infrastructure** | Provides resilient, zero-downtime digital public infrastructure capable of functioning offline without high-cost cloud dependency. |
+| **SDG 9: Industry, Innovation & Infrastructure** | Provides resilient, zero-downtime digital public infrastructure capable of functioning offline and interoperating via MCP. |
 
 ---
 
-## 🧪 6. Automated Testing & Verification
+## 🧪 7. Automated Testing & Verification
 
-NagorikAI is verified with an automated test suite covering vector retrieval, dalal detection, multimodal vision, and query fallback:
+NagorikAI is verified with an automated test suite covering vector retrieval, Dalal detection, chat history persistence, `/docs` access scheduling & telemetry, MCP `stdio` round-trip, and multimodal vision:
 
 ```bash
 # Run the automated test suite
@@ -116,26 +147,31 @@ python3 -m pytest tests/test_rag.py -v
 
 ### Verified Test Results:
 ```text
-tests/test_rag.py::TestNagorikAI::test_dalal_detector_clean_query PASSED        [ 14%]
-tests/test_rag.py::TestNagorikAI::test_dalal_detector_flagged_bribe PASSED      [ 28%]
-tests/test_rag.py::TestNagorikAI::test_rag_query_response PASSED               [ 42%]
-tests/test_rag.py::TestNagorikAI::test_search_land_mutation PASSED             [ 57%]
-tests/test_rag.py::TestNagorikAI::test_search_nid_fee PASSED                   [ 71%]
-tests/test_rag.py::TestNagorikAI::test_vector_store_initialization PASSED       [ 85%]
-tests/test_rag.py::TestNagorikAI::test_vision_checker_synthetic_doc PASSED     [100%]
+tests/test_rag.py::TestNagorikAI::test_chat_history_manager PASSED       [  8%]
+tests/test_rag.py::TestNagorikAI::test_dalal_detector_clean_query PASSED [ 16%]
+tests/test_rag.py::TestNagorikAI::test_dalal_detector_flagged_bribe PASSED [ 25%]
+tests/test_rag.py::TestNagorikAI::test_docs_access_toggle_and_schedule PASSED [ 33%]
+tests/test_rag.py::TestNagorikAI::test_docs_pitch_and_team_auto_resize PASSED [ 41%]
+tests/test_rag.py::TestNagorikAI::test_live_telemetry_reflects_in_snapshot PASSED [ 50%]
+tests/test_rag.py::TestNagorikAI::test_mcp_server_inventory_and_stdio_roundtrip PASSED [ 58%]
+tests/test_rag.py::TestNagorikAI::test_rag_query_response PASSED         [ 66%]
+tests/test_rag.py::TestNagorikAI::test_search_land_mutation PASSED       [ 75%]
+tests/test_rag.py::TestNagorikAI::test_search_nid_fee PASSED             [ 83%]
+tests/test_rag.py::TestNagorikAI::test_vector_store_initialization PASSED [ 91%]
+tests/test_rag.py::TestNagorikAI::test_vision_checker_synthetic_doc PASSED [100%]
 
-============================== 7 passed in 1.77s ==============================
+============================== 12 passed in 2.48s ==============================
 ```
 
 ---
 
-## 💻 7. Local Setup & Execution Guide
+## 💻 8. Local Setup & Execution Guide
 
 ### Prerequisites
 * Python 3.10, 3.11, 3.12, or 3.13
-* Active Google Gemini API Key
+* Active Google Gemini API Key (optional for offline deterministic mode)
 
-### Installation
+### Installation & Running
 
 1. **Clone the repository:**
    ```bash
@@ -148,28 +184,37 @@ tests/test_rag.py::TestNagorikAI::test_vision_checker_synthetic_doc PASSED     [
    pip install -r requirements.txt
    ```
 
-3. **Set your environment variable (optional, default provided):**
+3. **Set environment variables (optional):**
    ```bash
    export GEMINI_API_KEY="your-gemini-api-key"
+   export DOCS_ADMIN_PASSWORD="your-admin-passcode"   # defaults to nagorik2026
    ```
 
-4. **Launch the Streamlit portal:**
+4. **Launch the Streamlit portal (`/` and `/docs`):**
    ```bash
    streamlit run app.py
    ```
-   *The application will open automatically at `http://localhost:8501`.*
+   *Main app opens at `http://localhost:8501` and the documentation/telemetry portal is at `http://localhost:8501/docs`.*
+
+5. **Run the standalone MCP Server (optional for external MCP clients):**
+   ```bash
+   python3 src/mcp_server.py --transport stdio
+   # Or over HTTP / SSE:
+   python3 src/mcp_server.py --transport streamable-http
+   ```
 
 ---
 
-## 🌐 8. Official Submission & Repository Links
+## 🌐 9. Official Submission & Repository Links
 
+* **Live App:** [https://nagorikai.streamlit.app](https://nagorikai.streamlit.app)
+* **Live `/docs` Portal:** [https://nagorikai.streamlit.app/docs](https://nagorikai.streamlit.app/docs)
 * **GitHub Repository:** [https://github.com/tr-rahmaan/NagorikAI](https://github.com/tr-rahmaan/NagorikAI)
-* **Project Track:** GovTech / AI for Good / Public Administrative Transparency/ Citizen First
-  
+* **Project Track:** GovTech / AI for Good / Public Administrative Transparency / Citizen First
 
 ---
 
-## 📄 9. License & Citations
+## 📄 10. License & Citations
 
 This project is licensed under the **MIT License** — free and open for public civic deployment.  
 All administrative fee data and procedure rules are sourced directly from verified official gazettes published by:
